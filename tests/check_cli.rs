@@ -531,8 +531,42 @@ fn audit_all_reports_violations() {
 }
 
 #[test]
-fn github_ruleset_pattern_exports_default_policy() {
+fn github_ruleset_pattern_fails_closed_for_default_policy_identity_rules() {
     let repo = make_repo();
+
+    let output = Command::cargo_bin("creditlint")
+        .expect("binary")
+        .current_dir(repo.path())
+        .args(["github", "ruleset-pattern"])
+        .output()
+        .expect("run command");
+
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("identity rules cannot be enforced"),
+        "stderr should explain the identity-rule fail-closed export"
+    );
+}
+
+#[test]
+fn github_ruleset_pattern_exports_policy_without_identity_rules() {
+    let repo = make_repo();
+    fs::write(
+        repo.path().join(".creditlint.yml"),
+        r#"version: 1
+rules:
+  forbidden_trailers:
+    - key: Co-authored-by
+      value_pattern: "(?i)(codex|claude|cursor|copilot|openai|anthropic|gemini|\\bai\\b)"
+    - key_pattern: "(?i)^made[- ]with\\b.*$"
+    - key_pattern: "(?i)^generated[- ]with\\b.*$"
+  allowed_provenance_trailers:
+    - AI-Assisted
+    - Tool-Used
+    - Generated-by
+"#,
+    )
+    .expect("config");
 
     let output = Command::cargo_bin("creditlint")
         .expect("binary")
